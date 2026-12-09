@@ -1,0 +1,522 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Primitives
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isEmailVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidDateString(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isEmailVerified() && request.auth.token.email == 'saradaryal65@gmail.com';
+    }
+
+    function isAdmin() {
+      return isEmailVerified() && (
+        isBootstrappedAdmin() ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 120
+        && data.role in ['ADMIN', 'STANDARD_USER']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidAdminGrant(data) {
+      return data.keys().hasAll(['uid', 'grantedBy', 'createdAt'])
+        && data.keys().hasOnly(['uid', 'grantedBy', 'createdAt'])
+        && isValidId(data.uid)
+        && isValidId(data.grantedBy)
+        && data.createdAt is timestamp;
+    }
+
+    function isValidClient(data) {
+      return data.keys().hasAll([
+          'id', 'name', 'companyName', 'email', 'phone', 'billingAddress',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'name', 'companyName', 'email', 'phone', 'billingAddress',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 160
+        && data.companyName is string && data.companyName.size() >= 1 && data.companyName.size() <= 160
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 200
+        && data.phone is string && data.phone.size() <= 40
+        && data.billingAddress is string && data.billingAddress.size() <= 400
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidLineItem(data) {
+      return data.keys().hasAll([
+          'id', 'sortOrder', 'description', 'category',
+          'quantity', 'unitPriceCents', 'lineTotalCents', 'ownerId'
+        ])
+        && data.keys().hasOnly([
+          'id', 'sortOrder', 'description', 'category',
+          'quantity', 'unitPriceCents', 'lineTotalCents', 'ownerId'
+        ])
+        && isValidId(data.id)
+        && data.sortOrder is int && data.sortOrder >= 0 && data.sortOrder <= 500
+        && data.description is string && data.description.size() >= 1 && data.description.size() <= 300
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && (data.quantity is int || data.quantity is float) && data.quantity > 0 && data.quantity <= 100000
+        && data.unitPriceCents is int && data.unitPriceCents >= 0 && data.unitPriceCents <= 1000000000
+        && data.lineTotalCents is int && data.lineTotalCents >= 0 && data.lineTotalCents <= 1000000000
+        && isValidId(data.ownerId);
+    }
+
+    function isValidQuote(data) {
+      return data.keys().hasAll([
+          'id', 'quoteNumber', 'clientId', 'clientName', 'issueDate', 'expirationDate',
+          'status', 'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents',
+          'totalCents', 'lineItemCount', 'notes', 'acceptedAt', 'acceptedByUserId',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'quoteNumber', 'clientId', 'clientName', 'issueDate', 'expirationDate',
+          'status', 'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents',
+          'totalCents', 'lineItemCount', 'notes', 'acceptedAt', 'acceptedByUserId',
+          'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 60
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160
+        && isValidDateString(data.issueDate)
+        && isValidDateString(data.expirationDate)
+        && data.status in ['UNACCEPTED', 'ACCEPTED']
+        && data.subtotalCents is int && data.subtotalCents >= 0
+        && data.discountCents is int && data.discountCents >= 0
+        && data.taxRateBps is int && data.taxRateBps >= 0 && data.taxRateBps <= 10000
+        && data.taxCents is int && data.taxCents >= 0
+        && data.totalCents is int && data.totalCents >= 0
+        && data.lineItemCount is int && data.lineItemCount >= 1 && data.lineItemCount <= 200
+        && data.notes is string && data.notes.size() <= 2000
+        && data.acceptedAt is string && data.acceptedAt.size() <= 40
+        && data.acceptedByUserId is string && data.acceptedByUserId.size() <= 128
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidQuoteAuditLog(data) {
+      return data.keys().hasAll([
+          'id', 'quoteId', 'quoteNumber', 'previousStatus', 'newStatus',
+          'changedByUserId', 'changedByEmail', 'reason', 'ownerId', 'timestamp'
+        ])
+        && data.keys().hasOnly([
+          'id', 'quoteId', 'quoteNumber', 'previousStatus', 'newStatus',
+          'changedByUserId', 'changedByEmail', 'reason', 'ownerId', 'timestamp'
+        ])
+        && isValidId(data.id)
+        && isValidId(data.quoteId)
+        && data.quoteNumber is string && data.quoteNumber.size() >= 1 && data.quoteNumber.size() <= 60
+        && data.previousStatus in ['UNACCEPTED', 'ACCEPTED']
+        && data.newStatus in ['UNACCEPTED', 'ACCEPTED']
+        && isValidId(data.changedByUserId)
+        && data.changedByEmail is string && data.changedByEmail.size() >= 3 && data.changedByEmail.size() <= 200
+        && data.reason is string && data.reason.size() <= 500
+        && isValidId(data.ownerId)
+        && data.timestamp is timestamp;
+    }
+
+    function isValidInvoice(data) {
+      return data.keys().hasAll([
+          'id', 'invoiceNumber', 'clientId', 'clientName', 'quoteId', 'quoteNumber',
+          'issueDate', 'dueDate', 'status', 'subtotalCents', 'discountCents',
+          'taxRateBps', 'taxCents', 'totalCents', 'amountPaidCents', 'lineItemCount',
+          'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'invoiceNumber', 'clientId', 'clientName', 'quoteId', 'quoteNumber',
+          'issueDate', 'dueDate', 'status', 'subtotalCents', 'discountCents',
+          'taxRateBps', 'taxCents', 'totalCents', 'amountPaidCents', 'lineItemCount',
+          'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.invoiceNumber is string && data.invoiceNumber.size() >= 1 && data.invoiceNumber.size() <= 60
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160
+        && data.quoteId is string && data.quoteId.size() <= 128
+        && data.quoteNumber is string && data.quoteNumber.size() <= 60
+        && isValidDateString(data.issueDate)
+        && isValidDateString(data.dueDate)
+        && data.status in ['UNPAID', 'PARTIAL', 'PAID']
+        && data.subtotalCents is int && data.subtotalCents >= 0
+        && data.discountCents is int && data.discountCents >= 0
+        && data.taxRateBps is int && data.taxRateBps >= 0 && data.taxRateBps <= 10000
+        && data.taxCents is int && data.taxCents >= 0
+        && data.totalCents is int && data.totalCents >= 0
+        && data.amountPaidCents is int && data.amountPaidCents >= 0
+        && data.lineItemCount is int && data.lineItemCount >= 1 && data.lineItemCount <= 200
+        && data.notes is string && data.notes.size() <= 2000
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReceipt(data) {
+      return data.keys().hasAll([
+          'id', 'receiptNumber', 'clientId', 'clientName', 'invoiceId', 'invoiceNumber',
+          'paymentDate', 'paymentMethod', 'paymentReference', 'amountPaidCents',
+          'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents', 'totalCents',
+          'lineItemCount', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'receiptNumber', 'clientId', 'clientName', 'invoiceId', 'invoiceNumber',
+          'paymentDate', 'paymentMethod', 'paymentReference', 'amountPaidCents',
+          'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents', 'totalCents',
+          'lineItemCount', 'notes', 'ownerId', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.id)
+        && data.receiptNumber is string && data.receiptNumber.size() >= 1 && data.receiptNumber.size() <= 60
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 160
+        && data.invoiceId is string && data.invoiceId.size() <= 128
+        && data.invoiceNumber is string && data.invoiceNumber.size() <= 60
+        && isValidDateString(data.paymentDate)
+        && data.paymentMethod in ['CASH', 'BANK_TRANSFER', 'CHECK', 'OTHER', 'ONLINE_GATEWAY']
+        && data.paymentReference is string && data.paymentReference.size() <= 120
+        && data.amountPaidCents is int && data.amountPaidCents > 0
+        && data.subtotalCents is int && data.subtotalCents >= 0
+        && data.discountCents is int && data.discountCents >= 0
+        && data.taxRateBps is int && data.taxRateBps >= 0 && data.taxRateBps <= 10000
+        && data.taxCents is int && data.taxCents >= 0
+        && data.totalCents is int && data.totalCents >= 0
+        && data.lineItemCount is int && data.lineItemCount >= 1 && data.lineItemCount <= 200
+        && data.notes is string && data.notes.size() <= 2000
+        && isValidId(data.ownerId)
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidEmailLog(data) {
+      return data.keys().hasAll([
+          'id', 'documentType', 'documentId', 'documentNumber', 'recipientEmail',
+          'subject', 'message', 'provider', 'status', 'sentByUserId', 'ownerId', 'sentAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'documentType', 'documentId', 'documentNumber', 'recipientEmail',
+          'subject', 'message', 'provider', 'status', 'sentByUserId', 'ownerId', 'sentAt'
+        ])
+        && isValidId(data.id)
+        && data.documentType in ['QUOTE', 'INVOICE', 'RECEIPT']
+        && isValidId(data.documentId)
+        && data.documentNumber is string && data.documentNumber.size() >= 1 && data.documentNumber.size() <= 60
+        && data.recipientEmail is string && data.recipientEmail.size() >= 3 && data.recipientEmail.size() <= 200
+        && data.subject is string && data.subject.size() >= 1 && data.subject.size() <= 240
+        && data.message is string && data.message.size() <= 4000
+        && data.provider is string && data.provider.size() >= 1 && data.provider.size() <= 60
+        && data.status in ['SENT', 'LOGGED']
+        && isValidId(data.sentByUserId)
+        && isValidId(data.ownerId)
+        && data.sentAt is timestamp;
+    }
+
+    // 4. Collection Rules
+
+    match /users/{userId} {
+      allow get: if isEmailVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.uid == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(userId)
+        && request.auth.uid == userId
+        && isValidUser(incoming())
+        && incoming().uid == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && (incoming().role == 'STANDARD_USER' || (isBootstrappedAdmin() && incoming().role == 'ADMIN'));
+      allow update: if isEmailVerified()
+        && isValidId(userId)
+        && isValidUser(incoming())
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (request.auth.uid == userId
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'updatedAt'])
+            && incoming().role == existing().role) ||
+          (isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'email', 'role', 'updatedAt']))
+        );
+      allow delete: if false;
+    }
+
+    match /admins/{userId} {
+      allow get: if isEmailVerified() && isValidId(userId) && (request.auth.uid == userId || isAdmin());
+      allow list: if isBootstrappedAdmin();
+      allow create: if isAdmin()
+        && isValidId(userId)
+        && isValidAdminGrant(incoming())
+        && incoming().uid == userId
+        && incoming().grantedBy == request.auth.uid
+        && incoming().createdAt == request.time;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(userId);
+    }
+
+    match /clients/{clientId} {
+      allow get: if isEmailVerified() && isValidId(clientId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(clientId)
+        && isValidClient(incoming())
+        && incoming().id == clientId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isEmailVerified()
+        && isValidId(clientId)
+        && isValidClient(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'companyName', 'email', 'phone', 'billingAddress', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(clientId);
+    }
+
+    match /quotes/{quoteId} {
+      allow get: if isEmailVerified() && isValidId(quoteId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(quoteId)
+        && isValidQuote(incoming())
+        && incoming().id == quoteId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/clients/$(incoming().clientId));
+
+      // CRITICAL QUOTE LOCK ENFORCEMENT:
+      // Once existing().status == 'ACCEPTED', STANDARD_USER cannot update any field or status.
+      // Only isAdmin() can update or unlock an already-ACCEPTED quote.
+      allow update: if isEmailVerified()
+        && isValidId(quoteId)
+        && isValidQuote(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          (
+            existing().status == 'UNACCEPTED'
+            && (existing().ownerId == request.auth.uid || isAdmin())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quoteNumber', 'clientId', 'clientName', 'issueDate', 'expirationDate',
+              'status', 'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents',
+              'totalCents', 'lineItemCount', 'notes', 'acceptedAt', 'acceptedByUserId', 'updatedAt'
+            ])
+          ) ||
+          (
+            existing().status == 'ACCEPTED'
+            && isAdmin()
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'quoteNumber', 'clientId', 'clientName', 'issueDate', 'expirationDate',
+              'status', 'subtotalCents', 'discountCents', 'taxRateBps', 'taxCents',
+              'totalCents', 'lineItemCount', 'notes', 'acceptedAt', 'acceptedByUserId', 'updatedAt'
+            ])
+          )
+        );
+      allow delete: if isAdmin() && isValidId(quoteId);
+
+      match /lineItems/{itemId} {
+        allow get: if isEmailVerified() && isValidId(quoteId) && isValidId(itemId)
+          && (get(/databases/$(database)/documents/quotes/$(quoteId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+        allow create: if isEmailVerified()
+          && isValidId(quoteId)
+          && isValidId(itemId)
+          && isValidLineItem(incoming())
+          && incoming().id == itemId
+          && incoming().ownerId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/quotes/$(quoteId));
+        allow update: if isEmailVerified()
+          && isValidId(quoteId)
+          && isValidId(itemId)
+          && isValidLineItem(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && (
+            (get(/databases/$(database)/documents/quotes/$(quoteId)).data.status == 'UNACCEPTED'
+              && (existing().ownerId == request.auth.uid || isAdmin())) ||
+            isAdmin()
+          )
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sortOrder', 'description', 'category', 'quantity', 'unitPriceCents', 'lineTotalCents'
+          ]);
+        allow delete: if isEmailVerified()
+          && isValidId(quoteId)
+          && isValidId(itemId)
+          && (
+            (get(/databases/$(database)/documents/quotes/$(quoteId)).data.status == 'UNACCEPTED'
+              && (existing().ownerId == request.auth.uid || isAdmin())) ||
+            isAdmin()
+          );
+      }
+    }
+
+    match /quoteAuditLogs/{logId} {
+      allow get: if isEmailVerified() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isAdmin()
+        && isValidId(logId)
+        && isValidQuoteAuditLog(incoming())
+        && incoming().id == logId
+        && incoming().changedByUserId == request.auth.uid
+        && incoming().timestamp == request.time
+        && existsAfter(/databases/$(database)/documents/quotes/$(incoming().quoteId));
+      allow update, delete: if false;
+    }
+
+    match /invoices/{invoiceId} {
+      allow get: if isEmailVerified() && isValidId(invoiceId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().id == invoiceId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/clients/$(incoming().clientId));
+      allow update: if isEmailVerified()
+        && isValidId(invoiceId)
+        && isValidInvoice(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (existing().ownerId == request.auth.uid || isAdmin())
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'status', 'amountPaidCents', 'updatedAt'
+          ]) ||
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'invoiceNumber', 'clientId', 'clientName', 'quoteId', 'quoteNumber',
+            'issueDate', 'dueDate', 'status', 'subtotalCents', 'discountCents',
+            'taxRateBps', 'taxCents', 'totalCents', 'amountPaidCents', 'lineItemCount',
+            'notes', 'updatedAt'
+          ])
+        );
+      allow delete: if isAdmin() && isValidId(invoiceId);
+
+      match /lineItems/{itemId} {
+        allow get: if isEmailVerified() && isValidId(invoiceId) && isValidId(itemId)
+          && (get(/databases/$(database)/documents/invoices/$(invoiceId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+        allow create: if isEmailVerified()
+          && isValidId(invoiceId)
+          && isValidId(itemId)
+          && isValidLineItem(incoming())
+          && incoming().id == itemId
+          && incoming().ownerId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/invoices/$(invoiceId));
+        allow update: if isEmailVerified()
+          && isValidId(invoiceId)
+          && isValidId(itemId)
+          && isValidLineItem(incoming())
+          && incoming().id == existing().id
+          && incoming().ownerId == existing().ownerId
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && incoming().diff(existing()).affectedKeys().hasOnly([
+            'sortOrder', 'description', 'category', 'quantity', 'unitPriceCents', 'lineTotalCents'
+          ]);
+        allow delete: if isEmailVerified()
+          && isValidId(invoiceId)
+          && isValidId(itemId)
+          && (existing().ownerId == request.auth.uid || isAdmin());
+      }
+    }
+
+    match /receipts/{receiptId} {
+      allow get: if isEmailVerified() && isValidId(receiptId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(receiptId)
+        && isValidReceipt(incoming())
+        && incoming().id == receiptId
+        && incoming().ownerId == request.auth.uid
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && existsAfter(/databases/$(database)/documents/clients/$(incoming().clientId));
+      allow update: if isAdmin()
+        && isValidId(receiptId)
+        && isValidReceipt(incoming())
+        && incoming().id == existing().id
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'paymentMethod', 'paymentReference', 'notes', 'updatedAt'
+        ]);
+      allow delete: if isAdmin() && isValidId(receiptId);
+
+      match /lineItems/{itemId} {
+        allow get: if isEmailVerified() && isValidId(receiptId) && isValidId(itemId)
+          && (get(/databases/$(database)/documents/receipts/$(receiptId)).data.ownerId == request.auth.uid || isAdmin());
+        allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+        allow create: if isEmailVerified()
+          && isValidId(receiptId)
+          && isValidId(itemId)
+          && isValidLineItem(incoming())
+          && incoming().id == itemId
+          && incoming().ownerId == request.auth.uid
+          && existsAfter(/databases/$(database)/documents/receipts/$(receiptId));
+        allow update, delete: if isAdmin() && isValidId(receiptId) && isValidId(itemId);
+      }
+    }
+
+    match /emailLogs/{logId} {
+      allow get: if isEmailVerified() && isValidId(logId) && (existing().ownerId == request.auth.uid || isAdmin());
+      allow list: if isEmailVerified() && (isBootstrappedAdmin() || resource.data.ownerId == request.auth.uid);
+      allow create: if isEmailVerified()
+        && isValidId(logId)
+        && isValidEmailLog(incoming())
+        && incoming().id == logId
+        && incoming().sentByUserId == request.auth.uid
+        && incoming().ownerId == request.auth.uid
+        && incoming().sentAt == request.time;
+      allow update, delete: if false;
+    }
+  }
+}

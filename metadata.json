@@ -1,0 +1,6 @@
+{
+  "name": "Northbridge Systems Ops",
+  "description": "Internal business operations, quoting, invoicing, and payment receipt platform for IT consulting.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

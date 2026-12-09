@@ -1,0 +1,681 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "Authenticated application user with role assignment.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "displayName": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "role": {
+          "type": "string",
+          "enum": ["ADMIN", "STANDARD_USER"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "AdminGrant": {
+      "title": "AdminGrant",
+      "description": "Trusted admin privilege record.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "grantedBy": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "grantedBy", "createdAt"]
+    },
+    "Client": {
+      "title": "Client",
+      "description": "IT consulting client organization and billing contact.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "companyName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "phone": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "billingAddress": {
+          "type": "string",
+          "maxLength": 400
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "companyName",
+        "email",
+        "phone",
+        "billingAddress",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "LineItem": {
+      "title": "LineItem",
+      "description": "Atomic line item subcollection document for Quotes, Invoices, and Receipts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sortOrder": {
+          "type": "integer"
+        },
+        "description": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 300
+        },
+        "category": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "quantity": {
+          "type": "number"
+        },
+        "unitPriceCents": {
+          "type": "integer"
+        },
+        "lineTotalCents": {
+          "type": "integer"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        }
+      },
+      "required": [
+        "id",
+        "sortOrder",
+        "description",
+        "category",
+        "quantity",
+        "unitPriceCents",
+        "lineTotalCents",
+        "ownerId"
+      ]
+    },
+    "Quote": {
+      "title": "Quote",
+      "description": "Consulting service quote with acceptance lock enforcement.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quoteNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "clientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "issueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "expirationDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UNACCEPTED", "ACCEPTED"]
+        },
+        "subtotalCents": {
+          "type": "integer"
+        },
+        "discountCents": {
+          "type": "integer"
+        },
+        "taxRateBps": {
+          "type": "integer"
+        },
+        "taxCents": {
+          "type": "integer"
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "lineItemCount": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "acceptedAt": {
+          "type": "string",
+          "maxLength": 40
+        },
+        "acceptedByUserId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "quoteNumber",
+        "clientId",
+        "clientName",
+        "issueDate",
+        "expirationDate",
+        "status",
+        "subtotalCents",
+        "discountCents",
+        "taxRateBps",
+        "taxCents",
+        "totalCents",
+        "lineItemCount",
+        "notes",
+        "acceptedAt",
+        "acceptedByUserId",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "QuoteAuditLog": {
+      "title": "QuoteAuditLog",
+      "description": "Immutable audit log entry written when an Admin changes an Accepted quote status.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quoteId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "quoteNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "previousStatus": {
+          "type": "string",
+          "enum": ["UNACCEPTED", "ACCEPTED"]
+        },
+        "newStatus": {
+          "type": "string",
+          "enum": ["UNACCEPTED", "ACCEPTED"]
+        },
+        "changedByUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "changedByEmail": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "reason": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "timestamp": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "quoteId",
+        "quoteNumber",
+        "previousStatus",
+        "newStatus",
+        "changedByUserId",
+        "changedByEmail",
+        "reason",
+        "ownerId",
+        "timestamp"
+      ]
+    },
+    "Invoice": {
+      "title": "Invoice",
+      "description": "Client invoice optionally linked to an accepted quote.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "clientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "quoteId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "quoteNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "issueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "dueDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["UNPAID", "PARTIAL", "PAID"]
+        },
+        "subtotalCents": {
+          "type": "integer"
+        },
+        "discountCents": {
+          "type": "integer"
+        },
+        "taxRateBps": {
+          "type": "integer"
+        },
+        "taxCents": {
+          "type": "integer"
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "amountPaidCents": {
+          "type": "integer"
+        },
+        "lineItemCount": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "invoiceNumber",
+        "clientId",
+        "clientName",
+        "quoteId",
+        "quoteNumber",
+        "issueDate",
+        "dueDate",
+        "status",
+        "subtotalCents",
+        "discountCents",
+        "taxRateBps",
+        "taxCents",
+        "totalCents",
+        "amountPaidCents",
+        "lineItemCount",
+        "notes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Receipt": {
+      "title": "Receipt",
+      "description": "Payment receipt linked to an invoice or generated standalone.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "receiptNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "clientId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "clientName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "invoiceId": {
+          "type": "string",
+          "maxLength": 128
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "paymentDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "paymentMethod": {
+          "type": "string",
+          "enum": ["CASH", "BANK_TRANSFER", "CHECK", "OTHER", "ONLINE_GATEWAY"]
+        },
+        "paymentReference": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "amountPaidCents": {
+          "type": "integer"
+        },
+        "subtotalCents": {
+          "type": "integer"
+        },
+        "discountCents": {
+          "type": "integer"
+        },
+        "taxRateBps": {
+          "type": "integer"
+        },
+        "taxCents": {
+          "type": "integer"
+        },
+        "totalCents": {
+          "type": "integer"
+        },
+        "lineItemCount": {
+          "type": "integer"
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 2000
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "receiptNumber",
+        "clientId",
+        "clientName",
+        "invoiceId",
+        "invoiceNumber",
+        "paymentDate",
+        "paymentMethod",
+        "paymentReference",
+        "amountPaidCents",
+        "subtotalCents",
+        "discountCents",
+        "taxRateBps",
+        "taxCents",
+        "totalCents",
+        "lineItemCount",
+        "notes",
+        "ownerId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "EmailLog": {
+      "title": "EmailLog",
+      "description": "Immutable record of customer emails dispatched for quotes, invoices, or receipts.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentType": {
+          "type": "string",
+          "enum": ["QUOTE", "INVOICE", "RECEIPT"]
+        },
+        "documentId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "documentNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "recipientEmail": {
+          "type": "string",
+          "format": "email",
+          "maxLength": 200
+        },
+        "subject": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 240
+        },
+        "message": {
+          "type": "string",
+          "maxLength": 4000
+        },
+        "provider": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SENT", "LOGGED"]
+        },
+        "sentByUserId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sentAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "id",
+        "documentType",
+        "documentId",
+        "documentNumber",
+        "recipientEmail",
+        "subject",
+        "message",
+        "provider",
+        "status",
+        "sentByUserId",
+        "ownerId",
+        "sentAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/User" },
+      "description": "User profiles with role metadata."
+    },
+    "/admins/{userId}": {
+      "schema": { "$ref": "#/entities/AdminGrant" },
+      "description": "Explicit Admin privilege documents."
+    },
+    "/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/Client" },
+      "description": "Consulting client records."
+    },
+    "/quotes/{quoteId}": {
+      "schema": { "$ref": "#/entities/Quote" },
+      "description": "Client quotes with ACCEPTED lock enforcement."
+    },
+    "/quotes/{quoteId}/lineItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LineItem" },
+      "description": "Quote line items subcollection."
+    },
+    "/quoteAuditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/QuoteAuditLog" },
+      "description": "Immutable audit trail for Admin status overrides on accepted quotes."
+    },
+    "/invoices/{invoiceId}": {
+      "schema": { "$ref": "#/entities/Invoice" },
+      "description": "Client invoices."
+    },
+    "/invoices/{invoiceId}/lineItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LineItem" },
+      "description": "Invoice line items subcollection."
+    },
+    "/receipts/{receiptId}": {
+      "schema": { "$ref": "#/entities/Receipt" },
+      "description": "Payment receipts."
+    },
+    "/receipts/{receiptId}/lineItems/{itemId}": {
+      "schema": { "$ref": "#/entities/LineItem" },
+      "description": "Receipt line items subcollection."
+    },
+    "/emailLogs/{logId}": {
+      "schema": { "$ref": "#/entities/EmailLog" },
+      "description": "Immutable email dispatch logs."
+    }
+  }
+}
